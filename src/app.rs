@@ -368,7 +368,16 @@ impl App {
             return;
         };
         let Some(zone) = self.layouts.zone_key(&area) else {
-            ui.label(format!("No layouts for {} — towns and some zones don't need one.", self.areas.name(&area)));
+            let act = crate::areas::act_of(&area);
+            if matches!(act.as_str(), "a5" | "a6") {
+                ui.label(format!(
+                    "No layouts for {}: exile-UI hasn't made layouts for acts 5 and 6 yet. \
+                     The app checks for new layouts each time it starts, so use Settings > Update layouts once they're out.",
+                    self.areas.name(&area)
+                ));
+            } else {
+                ui.label(format!("No layouts for {}. Towns and some zones don't need one.", self.areas.name(&area)));
+            }
             return;
         };
 
