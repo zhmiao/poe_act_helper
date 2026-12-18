@@ -7,7 +7,7 @@ It runs as a normal desktop window next to the game. There's no in-game overlay.
 
 - **Zone layouts.** It reads the game's `Client.txt` log to see which zone you entered, then shows the possible layouts for that zone.
 - **Deep decoder.** Left-click (or press 1-9) on the layout you see. Pictures marked ▼ have a deeper choice, so you narrow it down step by step. Right-click rules a layout out. Backspace goes back a level, Esc resets the zone. Rotate and flip buttons match the picture to your minimap. Picks reset when you enter a new instance of the zone (new seed).
-- **Leveling guide.** exile-UI's PoE2 guide with icons and colors. It moves to the next step when you enter the step's target zone. There are ◀ ▶ buttons and "Jump to my zone". Hint pictures show up under the steps that mention them.
+- **Leveling guide.** exile-UI's PoE2 guide with icons and colors. It moves to the next step when you enter the step's target zone. If you enter a zone the guide only reaches later (for example you played while the app was closed), it catches up to that zone. Towns, hideouts and zones you already went through don't move it. There are ◀ ▶ buttons and "Jump to my zone". Hint pictures show up under the steps that mention them.
 
 ## Running
 

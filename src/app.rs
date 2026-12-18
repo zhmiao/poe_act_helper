@@ -101,6 +101,18 @@ impl App {
                 for e in events {
                     self.handle_event(e, false);
                 }
+                // Catch the guide up to the zone you're in now, in case you
+                // played while the app was closed.
+                if let Some(a) = self.current.clone() {
+                    if self.s.auto_advance {
+                        let o = self.opts();
+                        let step = self.guide.normalize(self.s.guide_step, o);
+                        if let Some(step) = self.guide.sync(step, &a.id, o) {
+                            self.s.guide_step = step;
+                            self.s.save();
+                        }
+                    }
+                }
             }
             Err(e) => self.log_error = Some(format!("Can't read {}: {e}", p.display())),
         }
@@ -120,12 +132,11 @@ impl App {
                 if live {
                     self.preview_zone = None;
                     let o = self.opts();
-                    if self.s.auto_advance
-                        && self.last_manual.elapsed() > Duration::from_secs(2)
-                        && self.guide.target_area(self.s.guide_step, o).as_deref() == Some(a.id.as_str())
-                    {
-                        self.s.guide_step = self.guide.next(self.s.guide_step, o);
-                        self.s.save();
+                    if self.s.auto_advance && self.last_manual.elapsed() > Duration::from_secs(2) {
+                        if let Some(step) = self.guide.sync(self.s.guide_step, &a.id, o) {
+                            self.s.guide_step = step;
+                            self.s.save();
+                        }
                     }
                 }
                 self.current = Some(a);

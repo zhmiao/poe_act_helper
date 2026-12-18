@@ -177,6 +177,30 @@ impl Guide {
         (from..self.len()).find(|&i| self.step_visible(i, o) && self.target_area(i, o).as_deref() == Some(area))
     }
 
+    /// Where the guide should be after you enter `area`, or None to stay put.
+    ///
+    /// - Entering the current step's target zone moves to the next step.
+    /// - Entering a zone that a later step leads to, and that no step up to
+    ///   now has led to, means you're ahead of the guide (or started the app
+    ///   mid-campaign), so it jumps to the step after that one.
+    /// - Towns, hideouts and zones the guide already took you to are revisits
+    ///   (selling, side trips) and don't move it.
+    pub fn sync(&self, step: usize, area: &str, o: GuideOpts) -> Option<usize> {
+        let area = area.strip_prefix("c_").unwrap_or(area);
+        if self.target_area(step, o).as_deref() == Some(area) {
+            return Some(self.next(step, o));
+        }
+        if area.ends_with("_town") || area.contains("hideout") {
+            return None;
+        }
+        let visited = (0..step).any(|i| self.step_visible(i, o) && self.target_area(i, o).as_deref() == Some(area));
+        if visited {
+            return None;
+        }
+        let j = self.find_step_for_area(step + 1, area, o)?;
+        Some(self.next(j, o))
+    }
+
     /// Hint image keys mentioned in a step.
     pub fn hints_in_step(&self, i: usize, o: GuideOpts) -> Vec<String> {
         let mut out = Vec::new();
@@ -329,6 +353,48 @@ mod tests {
     fn finds_hints() {
         let g = guide();
         assert_eq!(g.hints_in_step(3, LS), vec!["glow-roots".to_string()]);
+    }
+
+    #[test]
+    fn sync_catches_up_mid_campaign() {
+        let g = guide();
+        let doryani = 73; // step 74: "doryani cut-scene ... enter kingsmarch"
+        assert_eq!(g.target_area(doryani, LS).as_deref(), Some("g4_town"));
+        // In Ngakanu (hostile) while the guide still shows the Doryani step.
+        let j = g.sync(doryani, "g4_11_1b", LS).unwrap();
+        assert_eq!(g.target_area(g.prev(j, LS), LS).as_deref(), Some("g4_11_1b"));
+        // Normal step-by-step advance still works.
+        assert_eq!(g.sync(doryani, "g4_town", LS), Some(g.next(doryani, LS)));
+    }
+
+    #[test]
+    fn sync_walks_whole_guide_in_order() {
+        let g = guide();
+        for o in [LS, GuideOpts { optionals: false, leaguestart: false }] {
+            let mut step = g.normalize(0, o);
+            let mut guard = 0;
+            while let Some(t) = g.target_area(step, o) {
+                let n = g.sync(step, &t, o).unwrap();
+                if n == step {
+                    break; // end of guide
+                }
+                assert!(n > step);
+                step = n;
+                guard += 1;
+                assert!(guard < 1000);
+            }
+            assert!(step + 3 > g.len(), "stopped at step {step} of {}", g.len());
+        }
+    }
+
+    #[test]
+    fn sync_ignores_revisits_and_towns() {
+        let g = guide();
+        // Step 4 heads to the Red Vale; going back into the Grelwood (step 3's target) is a revisit.
+        assert_eq!(g.target_area(2, LS).as_deref(), Some("g1_4"));
+        assert_eq!(g.sync(3, "g1_4", LS), None);
+        // Portalling to a town you aren't sent to yet doesn't skip ahead.
+        assert_eq!(g.sync(3, "g2_town", LS), None);
     }
 
     #[test]
